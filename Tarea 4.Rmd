@@ -1,0 +1,258 @@
+---
+title: "Tarea 4"
+author: "Xi Zhao"
+date: "2026-05-16"
+output:
+  html_document: default
+  pdf_document: 
+     latex_engine: xelatex 
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r warning=FALSE, message=FALSE}
+library(tidyverse)
+library(summarytools)
+library(kableExtra)
+library(modelsummary)
+library(stargazer)
+library(lmtest)
+```
+
+# **Modelos de Mínimos Cuadrados Ordinarios: Variables omitidas**
+
+**Partidos Políticos en América Latina**
+
+¿La ideología de los partidos políticos influye en su desempeño electoral, medido por votación? Para contestar esta pregunta, vamos a usar datos de Variedades en la Democracia: Partidos Políticos. La base incluye 18 países latinoamericanos entre 1991-2019 (menos que 700 observaciones).
+
+Vamos a analizar las siguientes variables: votación, ideología, y religiosidad.
+
+Votación: % de votos para el partido en la cámara baja en la última elección legislativa.
+
+Ideología: Valores mayores significan mayor conservadorismo del partido político; valores menos significan mayor progresismo.
+
+Religiosidad: Valores mayores significan MENOR religiosidad; valores menos significan MAYOR religiosidad.
+
+La unidad de análisis es el partido político en un cierto país en un cierto año: por ejemplo la UDI en Chile en 2013 tiene un valor de votación de 19%, un valor de ideología de 2.66 (es decir, es un partido más conservador que muchos otros partidos en la región) y un valor de religiosidad de -2.16 (es decir, que es un partido con un discurso más religioso que muchos otros partidos en la región).\
+
+```{r}
+df <- readxl::read_xlsx("Tarea 4 V-Dem Partidos Políticos 2026.xlsx")
+```
+
+### 1.     Cree tres histogramas para visualizar la variación de las variables de votación, ideología, y religiosidad. Describa sus distribuciones.
+
+```{r}
+colnames(df)
+
+str(df)
+
+summarytools::descr(df)
+
+```
+
+```{r warning=FALSE}
+
+df |> 
+ggplot(aes(x=votacion ))+
+geom_histogram(binwidth = 1)+
+  labs (x= "Votación",
+        y= "frecuencia",
+        title = "Frecuencia de votación",
+        caption = "Fuente: Tarea 4 V-DEM Partidos Políticos 2026"
+        )+
+  theme_minimal()
+
+df |> 
+ggplot(aes(x= religiosidad ))+
+geom_histogram(binwidth = 0.1)+
+  labs (x= "Religiosidad",
+        y= "Frecuencia",
+        title = "Frecuencia de religiosidad",
+        caption = "Fuente: Tarea 4 V-DEM Partidos Políticos 2026"
+        )+
+  theme_minimal()
+
+df |> 
+ggplot(aes(x= ideologia ))+
+geom_histogram(binwidth = 0.1)+
+  labs (x= "Ideologia",
+        y= "Frecuencia",
+        title = "Frecuencia de ideologia", 
+        caption = "Fuente: Tarea 4 V-DEM Partidos Políticos 2026"
+        )+
+  theme_minimal()
+
+
+```
+
+### 2.     Cree una tabla de estadística descriptiva para estas tres variables.
+
+```{r}
+
+df3 <- df |> 
+  select("religiosidad","ideologia","votacion")
+
+df_nona <- na.omit (df3)  
+
+descr(df_nona, 
+      stats = c("mean", "sd", "min", "max", "n"),
+      round.digits = 2) |>
+  kable(
+    caption = "Estadítica descriptiva de la votación, religiosidad e ideologia",
+    align = c("r", "r", "r", "r"),
+    booktabs = TRUE,
+    digits = 2
+  ) |>
+  kable_styling(
+    full_width = FALSE,
+    position = "center",
+    bootstrap_options = c("striped", "hover", "condensed", "responsive")
+  ) |>
+  row_spec(
+    0,
+    bold = TRUE,
+    color = "white",
+    background = "gray"
+  ) |>
+  column_spec(1, bold = TRUE)
+```
+
+### 3.     Imagínese que está muy interesado en la relación entre la ideología y la votación de los partidos políticos en América Latina. ¿Los partidos más conservadores tienden a tener más o menos votación que los partidos más progresistas? Corra una regresión bivariada para contestar esta pregunta. Interprete los coeficientes (dirección del efecto, significancia, intervalo de confianza), R-cuadrado, R-cuadrado ajustado, Raiz del error cuadrático medio.
+
+```{r warning=FALSE, results='asis'}
+
+modelo1 <- lm (votacion ~ ideologia, data = df_nona)
+
+confint(modelo1)
+
+summary(modelo1)
+
+stargazer(modelo1,
+          type = "latex",
+          header = FALSE, 
+           title = "Regresión bivariada entre ideología y votación", 
+           style = "apsr")
+
+```
+
+-   De acuerdo con los resultados, el pendiente de la ideología sobre la votación de los partidos políticos es de 0.077, lo cual siginifica que la dirección es positiva. No obstante, dado que el valor P es de 0.836, que no es significativo estadísticamente, por lo cual no podemos rechazar la hipótesis nula. El R-cuadrado es de 0.0001, lo cual significa que el modelo explica prácticamente 0% de la varianza en votación. El R-cuadrado ajustado es de -0.002. Es negativo, lo cualsignifica que usar ideologia como predictor genera más error que simplemente predecir la media de votación para todos los partidos. El Raiz del error cuadrático medio es de 13.804, lo cual siginifica que el modelo se equivoca en promedio ±13.78 puntos porcentuales al predecir la votación. Por último, el intervalo de confianza es de-0.6571442 a 0.8119261, lo cual cruza a 0, por lo cual no podemos rechazar la hipótesis nula de que ideología no tiene efecto sobre la votación.
+
+### 4.     Imagínese de que un revisor anónimo de la revista donde envió su manuscrito basado en ese modelo bivariado dice que su modelo tiene enormes problemas. Este revisor argumenta que el modelo es poco creíble porque la religiosidad influye tanto en la ideología como en la votación. Dibuje un gráfico que ilustra este problema de variable omitido, sugiriendo que la religiosidad debería incluirse como variable de control.
+
+```{r}
+residuos0 <- residuals(modelo1)
+
+
+df_residuos <- data.frame (religiosidad = df_nona$religiosidad,
+                          residuos= residuos0)
+
+( df_residuos |> 
+ggplot(aes(x = religiosidad, y = residuos))+
+  geom_point()+
+  geom_smooth(method = "lm",se = FALSE)+
+  labs(title = "Correlación entre residuos del modelo bivariado y la religiosidad",
+        caption = "Fuente: Tarea 4 V-DEM Partidos Políticos 2026") +
+  theme_minimal() )
+
+```
+
+-   Según el gráfico, existe una correlación negativa entre la religiosidad y los residuos del modelo bivariado. Es decir, las diferencias entre los datos observados y los predictos por el modelo bivariado están correlacionadas con la religiosidad. De esta forma, se podría afirmar que la variable religiosidad es una omitida que va a tener impacto en la estimación de la variable dependiente, la votación.
+
+### 5.     Escriba la ecuación matemática muestral de modelo multivariado con la variable Z de religiosidad, indicando qué significa cada símbolo.
+
+La fórmula es la siguiente:
+
+$$
+\widehat{Y}_i = \widehat{\beta}_0 + \widehat{\beta}_1 X_i + 
+\widehat{\beta}_2 Z_i + \widehat{\beta}_3 (X_i \times Z_i)
+$$
+
+-   donde $\widehat{Y}_i$ significa el valor de votación estimado, $\widehat{\beta}_0$ significa el intercepto estimado, $\widehat{\beta}_1$ significa el efecto esperado del X (ideología) sobre la votación, manteniendo constante Z (religiosidad) constante, $\widehat{\beta}_2$ significa el efecto esperado del Z (religiosidad) sobre la votación, manteniendo constante X (ideología) constante, $\widehat{\beta}_3$ siginifica el efecto de ideología sobre la votación según cambia la religiosidad. Por último, X siginifica el valor de ideología observado y Z, el valor de religiosidad observado.
+
+### 6.     Con símbolos matemáticos, escriba las hipótesis (nula y alternativa) con mayor relevancia sustantiva que se podrá poner a prueba con este modelo de regresión multivariada.
+
+-   Hipótesis nula: $H_0: \beta_3 = 0$
+
+-   Hipótesis alternativa: $H_1: \beta_3 \neq 0$
+
+### 7.     ¿Los partidos más conservadores tienden a tener más o menos votación que los partidos más progresistas? Interprete todos los resultados de una regresión multivariada que responde a la preocupación del revisor anónimo. Presente sus resultados en una tabla. La tabla debería contener coeficientes estimados, errores estándares, valores-P, número de observaciones, R^2^ y raíz del error cuadrático medio. La tabla debería ser clara en títulos, nombres de variables, etc. (paquete stargazer).
+
+```{r}
+modelo2 <- lm (votacion ~ ideologia + religiosidad + ideologia:religiosidad, data = df_nona)
+
+summary(modelo2)
+
+```
+
+```{r warning=FALSE, message=FALSE, results='asis'}
+
+stargazer(modelo2,
+          type = "latex",
+          header = FALSE,
+          title = "Regresión multivariada entre ideología, religiosidad y votación",
+          dep.var.labels = "Votación",
+          covariate.labels = c("Ideología del partido",
+                               "Nivel de religiosidad del partido", 
+                               "Ideología × Religiosidad"))
+```
+
+-   El coeficiente de ideología sobre la votación, cuando la religiosidad es 0, es de -0.969, lo cual siginifica que por cada punto adicional que se ubica el partido hacia la derecha en la escala ideológica, la votación disminuye en 0.969 puntos porcentuales. Este efecto es estadísticamente significativo al 95%.
+
+-   El coeficiente de religiosidad sobre la votación, cuando la ideología es 0, es de -2.356, lo cual siginifica que por cada punto adicional de religiosidad, la votación disminuye 2.356 puntos. Este efecto es estadísticamente significativo al 99%.
+
+-   El coeficiente del efecto de ideología sobre la votación según cambia la religiosidad es de 0.886, siginifica que hay un efecto positivo en la religiosidad en disminuir el efecto negativo de la ideología sobre la votación. Este efecto es estadísticamente significativo al 99%.
+
+-   El R-cuadrado es de 0.031, lo cual implica que el modelo explica solo el 3.1% de la varianza en votación. El R-cuadrado ajustado es de 0.031. Es positivo, lo cualsignifica que usar ideologia y religiosidad como predictor genera un menos errores que simplemente predecir la media de votación para todos los partidos. El Raiz del error cuadrático medio es de 13.613, lo cual siginifica que el modelo se equivoca en promedio ±13.613 puntos porcentuales al predecir la votación.
+
+### 8.     Según el modelo multivariado, ¿cuál es la predicción de votación para un partido político con una ideología de valor 3 y una religiosidad de valor 0?
+
+```{r}
+predict(modelo2, newdata = data.frame(ideologia = 3, religiosidad = 0))
+```
+
+Según el modelo multivariado, la predicción de votación para un partido político con una ideología de valor 3 y una religiosidad de valor 0 es de 16.35%.
+
+### 9.     Cree un gráfico de residuos estandardizados para el modelo bivariado y otro para el modelo multivariado. Interprete los gráficos. ¿Estos modelos cumplen con el supuesto de normalidad en el término de error? Explique su respuesta plenamente.
+
+```{r}
+
+residuos1 <- rstandard(modelo1)
+
+residuos2 <- rstandard(modelo2)
+
+```
+
+```{r}
+
+data.frame (residuos1) |> 
+  ggplot(aes(x = residuos1))+
+  geom_histogram()+
+  labs(
+    title = "Residuos estandarizados del modelo bivariado",
+    x= "residuos estandarizados",
+    y= "",
+    caption = "Fuente: Tarea 4 V-DEM Partidos Políticos 2026"
+  )+
+  theme_minimal()
+
+
+data.frame (residuos2) |> 
+  ggplot(aes(x = residuos2))+
+  geom_histogram()+
+  labs(
+    title = "Residuos estandarizados del modelo multivariado",
+    x= "residuos estandarizados",
+    y= "",
+    caption = "Fuente: Tarea 4 V-DEM Partidos Políticos 2026"
+  )+
+  theme_minimal()
+
+```
+
+-   En ambos modelos, no se cumple el supuesto de la normalidad ya que los residuos estandarizados no están normalmente distribuidos sino que ambos están sesgados hacia la izquierda.
+
+### 10.  En vistas a toda el análisis anterior, ¿cuál modelo es “mejor”? Defienda su postura de manera completa.
+
+Aunque en ningun modelo se cumple el supuesto de la normalidad, el modelo multivariado es mejor dado que los coefcientes del modelo son todos significativos por lo menos a un nivel de 95%. En cambio, el modelo bivariado no tiene un coeficiente significativo. Además, indicadores el R cuadrado y el R cuadrado ajustado del modelo multivariado son mayores que los del bivariado, lo cual significa que el modelo multivariado explica más y mejor la votación (la variable dependiente) incorporando a la religiosidad que influye tanto la votación como la ideología. En este sentido, la interacción de las variables independientes, la religiosidad y la ideología, demuestra que hay un efecto positivo en la religiosidad en disminuir el efecto negativo de la ideología sobre la votación. Es decir, más religioso sea el partido, menos el efecto negativo de la ideologia sobre la votación.
